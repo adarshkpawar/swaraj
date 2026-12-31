@@ -75,9 +75,10 @@ installed you can select it in Settings; Swaraj never removes or replaces your m
 - **Marathi from the 2B model is weak.** It is understandable but makes grammar and factual
   mistakes. Gemma 3 4B was clearly better in testing. English is good; Hindi is in between.
 - Small models state wrong facts confidently. Check anything important.
-- Speech recognition is not perfect. On 12 human recordings per language, letters heard wrong
-  were 5.6 % in Marathi, 6.0 % in Hindi and 3.9 % in English (`tools/speech_test.py`).
-  Noise makes it worse.
+- Speech recognition is not perfect. On 30 new human recordings per language, letters heard wrong
+  were 4.5 % in Marathi, 4.8 % in Hindi and 5.8 % in English (`tools/speech_test.py`). Very short
+  questions and noise make it worse.
+- Auto picked the right language for 94 % of short recordings. Choosing it yourself is safer.
 - In a Marathi or Hindi question, English words are written in Devanagari ("meeting" becomes
   "मीटिंग").
 - There is no wake word. You start each conversation with a tap or key.
