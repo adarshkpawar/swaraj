@@ -76,7 +76,7 @@ def distance(a, b):
 
 def main():
     language, count = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 12
-    names = ["whisper-base", "whisper-small", "indic-mr", "indic-hi"]
+    names = ["whisper-base", "indic-mr", "indic-hi"]
     downloader.download([catalog.get(n) for n in names])
     data = clips(language, count)
     seconds = sum(len(s) for _, s in data) / 16000
@@ -96,8 +96,7 @@ def main():
     systems = [("indic-mr", None, lambda s: indic.transcribe("mr", s)),
                ("indic-hi", None, lambda s: indic.transcribe("hi", s)),
                ("whisper-base", "whisper-base", run_whisper()),
-               ("whisper-base short window", "whisper-base", run_whisper(**short)),
-               ("whisper-small short window", "whisper-small", run_whisper(**short))]
+               ("whisper-base short window", "whisper-base", run_whisper(**short))]
     for name, model, run in systems:
         if model:
             whisper.load(catalog.main_file(catalog.get(model)), THREADS)
@@ -119,10 +118,12 @@ def main():
         if notes[0] != "":
             print("   confidence:", " ".join(f"{n:.2f}" for n in notes))
         print(example, flush=True)
-    whisper.load(catalog.main_file(catalog.get("whisper-base")), THREADS)
-    guesses = [whisper._infer(to_wav(s), "auto", None, **{k: v(s) for k, v in short.items()})
-               ["detected_language"] for _, s in data]
-    print("Whisper Base language guesses:", guesses)
+    from swaraj.stt import SpeechToText
+    speech = SpeechToText()
+    speech.whisper, speech.indic = whisper, indic
+    print("Auto mode chose:", [speech.transcribe(samples, "auto")[1] for _, samples in data])
+    print("Auto mode on the first 2.5 s only:",
+          [speech.transcribe(samples[8000:48000], "auto")[1] for _, samples in data])
     whisper.unload()
 
 

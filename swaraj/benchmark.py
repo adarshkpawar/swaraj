@@ -12,12 +12,18 @@ import psutil
 from . import __version__, catalog, hardware, paths
 from .assistant import Assistant
 from .audio import RATE, resample
+from .textutil import letter_errors
 
 TESTS = [
-    ("English", "en", "Explain artificial intelligence in two sentences."),
-    ("Marathi", "mr", "कृत्रिम बुद्धिमत्ता म्हणजे काय? सोप्या भाषेत सांग."),
-    ("Hindi", "hi", "मुझे एक छोटा ईमेल लिखकर बताओ।"),
-    ("Mixed Marathi-English", "mr", "माझ्या office meeting साठी short agenda तयार कर."),
+    # name, spoken language, language setting, question, how the question may be written down
+    ("English", "en", "en", "Explain artificial intelligence in two sentences.", ""),
+    ("Marathi", "mr", "mr", "कृत्रिम बुद्धिमत्ता म्हणजे काय? सोप्या भाषेत सांग.", ""),
+    ("Hindi", "hi", "hi", "मुझे एक छोटा ईमेल लिखकर बताओ।", ""),
+    ("Mixed Marathi-English", "mr", "mr", "माझ्या office meeting साठी short agenda तयार कर.",
+     "माझ्या ऑफिस मीटिंग साठी शॉर्ट अजेंडा तयार कर"),
+    ("Marathi, Auto mode", "mr", "auto", "आज संध्याकाळी मी कोणती भाजी बनवू?", ""),
+    ("Hindi, Auto mode", "hi", "auto", "मुझे सुबह जल्दी उठने का तरीका बताओ।", ""),
+    ("English, Auto mode", "en", "auto", "What should I eat for a healthy breakfast?", ""),
 ]
 CONVERSATION = [
     "My name is Asha. Remember it.", "What is a good habit for studying?", "Give me one more.",
@@ -158,8 +164,10 @@ def run(settings, log=print, cancel=None, turns: int = 10, out: Path = None) -> 
     try:
         with Sampler() as sampler:
             log("Loading models…")
+            assistant.settings.language = "auto"
             load_stt = _timed(assistant.load_stt)
             load_llm = _timed(assistant.load_llm)
+            assistant._warm_up()  # the app does this at start
             model = (settings.ollama_model if settings.backend == "ollama" else
                      catalog.get(settings.llm_model)["name"])
             lines += ["## Setup used", "", f"- Engine: {settings.backend}", f"- Language model: {model}",
@@ -171,12 +179,12 @@ def run(settings, log=print, cancel=None, turns: int = 10, out: Path = None) -> 
             lines += ["## Voice questions (full pipeline)", "",
                       "Test audio was spoken by the Piper voice, not by a person, so real microphone "
                       "accuracy will be lower. Times are counted from releasing the microphone button.", "",
-                      "| Test | Transcribed | First text | First audible sentence | Full reply |",
-                      "|---|---|---|---|---|"]
+                      "| Test | Letters heard wrong | Transcribed | First text | First audible words | Full reply |",
+                      "|---|---|---|---|---|---|"]
             answers = []
-            for name, language, question in TESTS:
+            for name, language, setting, question, spelling in TESTS:
                 log(f"Voice test: {name}")
-                bench.settings.language = language
+                bench.settings.language = setting
                 assistant.new_conversation()
                 audio = spoken_audio(assistant, question, language)
                 if audio is None:
@@ -190,7 +198,10 @@ def run(settings, log=print, cancel=None, turns: int = 10, out: Path = None) -> 
                     problem(f"{name}: no answer. {error.get('text', '')}")
                     continue
                 answers.append((name, question, heard["text"], reply["text"]))
-                lines.append(f"| {name} | {_seconds(metrics.get('transcribe_s'))} | "
+                errors = min(letter_errors(w, heard["text"]) for w in (question, spelling or question))
+                if errors > 0.3 or heard["language"] != language:
+                    problem(f"{name}: misheard ({errors:.0%} of letters wrong): {heard['text']}")
+                lines.append(f"| {name} | {errors:.0%} | {_seconds(metrics.get('transcribe_s'))} | "
                              f"{_seconds(metrics.get('first_token_s'))} | "
                              f"{_seconds(metrics.get('first_audio_s'))} | {_seconds(metrics.get('total_s'))} |")
                 log(f"  heard: {heard['text']}")

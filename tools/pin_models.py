@@ -45,7 +45,7 @@ def voice(language, locale, name, title, licence, required=False, speakers=1):
 
 def indic(language, title):
     repo = f"OpenVoiceOS-Model-Exports/ai4bharat-indicconformer-{language}-onnx"
-    return {"id": f"indic-{language}", "kind": "stt", "language": language, "name": title, "required": True,
+    return {"id": f"indic-{language}", "kind": "indic", "language": language, "name": title, "required": True,
             "license": "MIT", "files": hf_files(repo, "", ["model.int8.onnx", "vocab.txt", "config.json"],
                                                 f"stt/indic-{language}")}
 
@@ -61,12 +61,10 @@ def main():
          "files": hf_files("unsloth/Qwen3.5-0.8B-GGUF", "", ["Qwen3.5-0.8B-Q4_K_M.gguf"], "llm")},
         {"id": "qwen3-1.7b", "kind": "llm", "name": "Qwen 3 1.7B (fallback)", "license": "Apache-2.0",
          "files": hf_files("unsloth/Qwen3-1.7B-GGUF", "", ["Qwen3-1.7B-Q4_K_M.gguf"], "llm")},
-        {"id": "whisper-base", "kind": "stt", "name": "Whisper Base (speech recognition)", "required": True,
+        {"id": "whisper-base", "kind": "stt", "name": "Whisper Base (English speech, language detection)", "required": True,
          "license": "MIT", "files": hf_files("ggerganov/whisper.cpp", "", ["ggml-base-q5_1.bin"], "stt")},
         {"id": "whisper-tiny", "kind": "stt", "name": "Whisper Tiny (faster, less accurate)", "license": "MIT",
          "files": hf_files("ggerganov/whisper.cpp", "", ["ggml-tiny-q5_1.bin"], "stt")},
-        {"id": "whisper-small", "kind": "stt", "name": "Whisper Small (slower, more accurate)",
-         "license": "MIT", "files": hf_files("ggerganov/whisper.cpp", "", ["ggml-small-q5_1.bin"], "stt")},
         indic("mr", "Marathi speech recognition (IndicConformer)"),
         indic("hi", "Hindi speech recognition (IndicConformer)"),
         voice("mr", "mr_IN", "google", "Marathi voices (9 speakers)", "CC BY-SA 4.0", True, 9),

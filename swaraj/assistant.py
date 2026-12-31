@@ -8,7 +8,7 @@ from .audio import AudioError, Player, Recorder, speech_problem, to_wav
 from .cancel import CancelToken, Cancelled
 from .engine import EngineError
 from .llm import BuiltinBackend, ContextTooLong, OllamaBackend
-from .stt import WhisperSTT
+from .stt import SpeechToText
 from .textutil import SentenceChunker, ThinkFilter, clean_for_speech, detect_language, requested_language
 from .tts import PiperTTS, TTSError
 
@@ -73,7 +73,7 @@ class Assistant:
         self.conversation_id = None
         self.messages = []
         self._history_start = 0
-        self.stt = WhisperSTT()
+        self.stt = SpeechToText()
         self.builtin = BuiltinBackend()
         self.ollama = OllamaBackend()
         self.tts = PiperTTS()
@@ -229,7 +229,13 @@ class Assistant:
 
     def load_stt(self, cancel=None):
         item = self._model(self.settings.stt_model, "speech recognition")
-        self.stt.load(catalog.main_file(item), self.threads(), cancel)
+        folders = {i["language"]: catalog.main_file(i).parent for i in catalog.by_kind("indic")
+                   if catalog.installed(i)}
+        language = self.settings.language
+        missing = [c for c in ("mr", "hi") if language in (c, "auto") and c not in folders]
+        if missing:
+            raise EngineError("Marathi or Hindi speech recognition is not downloaded yet. Open Setup.")
+        self.stt.load(language, catalog.main_file(item), folders, self.threads(), cancel)
 
     @property
     def backend(self):
@@ -259,10 +265,28 @@ class Assistant:
                 try:
                     self.load_stt()
                     self.load_llm()
+                    self._warm_up()
                 except (EngineError, Cancelled) as error:
                     self.emit("status", text="")
                     self.emit("notice", text=str(error))
         threading.Thread(target=run, daemon=True, name="preload").start()
+
+    def _warm_up(self):
+        """Do the slow first-time work now, so the first question is answered as fast as later ones."""
+        settings = self.settings
+        if settings.speak_replies:
+            language = "mr" if settings.language == "auto" else settings.language
+            voice = catalog.voice_for(language, settings.voices)
+            if voice:
+                try:
+                    self.tts.synthesize("एक" if language != "en" else "one", catalog.main_file(voice[0]),
+                                        speaker=voice[1])
+                except TTSError:
+                    pass
+        if settings.backend == "builtin":  # let it read the personality text once
+            messages, _ = fit_history(settings.system_prompt, [], "Hi", settings.context, settings.max_tokens)
+            for _ in self.builtin.chat(messages, 1, 0.0):
+                pass
 
     def unload(self):
         self.builtin.unload()
@@ -276,7 +300,7 @@ class Assistant:
             if minutes and not self.busy and time.monotonic() - self._last_used > minutes * 60:
                 if self._work.acquire(blocking=False):
                     try:
-                        if self.builtin.loaded or self.stt.server.running:
+                        if self.builtin.loaded or self.stt.loaded:
                             self.unload()
                             self.emit("status", text="Models unloaded to free memory.")
                     finally:
@@ -292,7 +316,7 @@ class Assistant:
         self._phase = TRANSCRIBING
         self._refresh()
         self.load_stt(turn.cancel)
-        text, language = self.stt.transcribe(to_wav(samples), self.settings.language, turn.cancel)
+        text, language = self.stt.transcribe(samples, self.settings.language, turn.cancel)
         turn.mark("transcribe_s")
         turn.cancel.check()
         if not text:
@@ -397,7 +421,7 @@ class _Speaker:
     def _run(self):
         assistant, settings = self.assistant, self.assistant.settings
         # Leave cores for the language model when both run at once.
-        assistant.tts.threads = 1 if settings.stream_speech else assistant.threads()
+        assistant.tts.threads = min(2, assistant.threads()) if settings.stream_speech else assistant.threads()
         while True:
             sentence = self.queue.get()
             if sentence is None or self.turn.cancel.cancelled:

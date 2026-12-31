@@ -4,7 +4,7 @@ import os
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
 
 root = os.path.abspath(os.path.join(SPECPATH, ".."))
-datas = collect_data_files("piper_tts", excludes=["train/**"]) + [
+datas = collect_data_files("piper_tts", excludes=["train/**"]) + collect_data_files("onnx_asr") + [
     (os.path.join(root, "swaraj", "models.json"), "swaraj"),
     (os.path.join(root, "swaraj", "swaraj.ico"), "swaraj"),
 ]

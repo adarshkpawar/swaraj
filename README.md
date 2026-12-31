@@ -20,14 +20,15 @@ On first start the Setup window lists every model with its size. Press **Downloa
 | Download | Size | Needed |
 |---|---|---|
 | Qwen 3.5 2B Q4_K_M (the weights of Ollama's `qwen3.5:2b-q4_K_M`) | 1.27 GB | yes |
-| Whisper Base Q5 | 60 MB | yes |
+| Marathi and Hindi speech recognition (AI4Bharat IndicConformer) | 138 MB each | yes |
+| Whisper Base Q5: English speech, language detection | 60 MB | yes |
 | Marathi voices (9 speakers) | 77 MB | yes |
 | Hindi voice, female | 63 MB | yes |
 | English voice, female | 64 MB | yes |
-| **Total needed** | **about 1.54 GB** | |
+| **Total needed** | **about 1.81 GB** | |
 | Gemma 3 4B: much better Marathi, slower, more RAM | 2.50 GB | optional |
 | Qwen 3.5 0.8B / Qwen 3 1.7B fallbacks | 0.53 / 1.11 GB | optional |
-| Whisper Tiny (faster) / Small (more accurate) | 32 / 190 MB | optional |
+| Whisper Tiny (faster, less accurate English) | 32 MB | optional |
 | Male Hindi / English voices | 63 MB each | optional |
 
 ## Use
@@ -37,21 +38,21 @@ On first start the Setup window lists every model with its size. Press **Downloa
 - **Conversation mode** listens again after each spoken reply. It ends when you stay quiet
   for 7 seconds or press `Esc`.
 - `Esc` stops everything. Separate buttons cancel the recording, the reply or the voice.
-- Choose the language you speak at the top. This is more reliable than Auto for Marathi,
-  because Whisper Base often confuses Marathi with Hindi.
+- Choosing your language at the top is faster than Auto, which has to work out the language
+  of each question first.
 - **Benchmark** measures your own PC and saves a report in `data\reports`.
 
 ## How it works
 
 ```
-Microphone -> whisper.cpp -> text -> llama.cpp (Qwen) -> streamed text -> Piper -> speakers
+Microphone -> IndicConformer (Marathi, Hindi) or whisper.cpp (English) -> text -> llama.cpp (Qwen) -> streamed text -> Piper -> speakers
 ```
 
 | Module | Job |
 |---|---|
 | `assistant.py` | Orchestrator: one turn at a time, states, cancelling, unloading when idle |
 | `audio.py` | Microphone, end-of-speech detection, playback |
-| `stt.py`, `llm.py`, `tts.py` | The three engines |
+| `stt.py`, `indic.py`, `llm.py`, `tts.py` | Speech recognition, language model, voice |
 | `engine.py` | Runs an engine as a private server on 127.0.0.1 |
 | `catalog.py`, `downloader.py`, `models.json` | Pinned models with sizes and checksums |
 | `config.py`, `storage.py` | Settings and SQLite history |
@@ -74,7 +75,11 @@ installed you can select it in Settings; Swaraj never removes or replaces your m
 - **Marathi from the 2B model is weak.** It is understandable but makes grammar and factual
   mistakes. Gemma 3 4B was clearly better in testing. English is good; Hindi is in between.
 - Small models state wrong facts confidently. Check anything important.
-- Whisper Base makes mistakes in Marathi, especially with noise or mixed languages.
+- Speech recognition is not perfect. On 12 human recordings per language, letters heard wrong
+  were 5.6 % in Marathi, 6.0 % in Hindi and 3.9 % in English (`tools/speech_test.py`).
+  Noise makes it worse.
+- In a Marathi or Hindi question, English words are written in Devanagari ("meeting" becomes
+  "मीटिंग").
 - There is no wake word. You start each conversation with a tap or key.
 - It knows nothing recent and cannot look things up.
 

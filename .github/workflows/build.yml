@@ -114,5 +114,5 @@ jobs:
             gh release create $tag --title "Swaraj $version" --notes "Setup.exe installs Swaraj. The portable zip runs without installing." --target $env:GITHUB_SHA
             if ($LASTEXITCODE -ne 0) { throw "Could not create the release" }
           }
-          gh release upload $tag (Get-ChildItem release\*).FullName benchmark-windows-ci.md --clobber
+          gh release upload $tag (Get-ChildItem release\*).FullName benchmark-windows-ci.md window.png --clobber
           if ($LASTEXITCODE -ne 0) { throw "Could not upload the downloads" }

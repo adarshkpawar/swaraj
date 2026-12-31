@@ -17,7 +17,8 @@ from swaraj import audio, catalog, config, downloader
 from swaraj.assistant import Assistant, fit_history
 from swaraj.cancel import CancelToken, Cancelled
 from swaraj.storage import History
-from swaraj.textutil import SentenceChunker, ThinkFilter, clean_for_speech, detect_language, requested_language
+from swaraj.stt import SpeechToText
+from swaraj.textutil import SentenceChunker, ThinkFilter, clean_for_speech, detect_language, letter_errors, requested_language
 
 
 class Text(unittest.TestCase):
@@ -38,7 +39,31 @@ class Text(unittest.TestCase):
         for char in "The value of pi is 3.14 exactly. हे दुसरे वाक्य आहे। Last one":
             got += chunker.feed(char)
         got += chunker.flush()
+        self.assertEqual(SentenceChunker().feed("12 times 8 equals 96. That is all "), ["12 times 8 equals 96."])
         self.assertEqual(got, ["The value of pi is 3.14 exactly.", "हे दुसरे वाक्य आहे।", "Last one"])
+
+    def test_first_words_do_not_wait_for_the_full_stop(self):
+        chunker = SentenceChunker()
+        self.assertEqual(chunker.feed("A good way to learn is practice, and rest, "), ["A good way to learn is practice,"])
+
+    def test_letter_errors(self):
+        self.assertEqual(letter_errors("Hello, World!", "hello world"), 0)
+        self.assertGreater(letter_errors("कृत्रिम बुद्धिमत्ता म्हणजे काय", "Κрутрим будема ता मनजे"), 0.6)
+
+    def test_auto_language_routing(self):
+        class Whisper:
+            def __init__(self, found): self.found = found
+            def transcribe(self, samples, language, cancel=None): return "text", self.found
+
+        class Indic:
+            def __init__(self, **scores): self.scores = scores
+            def transcribe(self, language, samples): return language, self.scores[language]
+        speech = SpeechToText()
+        for found, scores, want in (("en", {}, "en"), ("mr", {"mr": -.1}, "mr"), ("hi", {"hi": -.1}, "hi"),
+                                    ("sinhala", {"mr": -.1, "hi": -.3}, "mr"),
+                                    ("hi", {"mr": -.1, "hi": -.4}, "mr")):
+            speech.whisper, speech.indic = Whisper(found), Indic(**scores)
+            self.assertEqual(speech.transcribe(None, "auto")[1], want)
 
     def test_long_text_without_stops_is_split(self):
         parts = SentenceChunker().feed("word " * 100)

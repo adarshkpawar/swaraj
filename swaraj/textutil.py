@@ -1,5 +1,6 @@
 """Language detection and sentence splitting for streamed speech."""
 import re
+import unicodedata
 
 _DEVANAGARI = re.compile(r"[ऀ-ॿ]")
 _WORDS = re.compile(r"[ऀ-ॿ]+")
@@ -59,36 +60,63 @@ def clean_for_speech(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def letter_errors(want: str, got: str) -> float:
+    """Share of letters recognised wrongly, ignoring case, punctuation and nukta dots."""
+    def plain(text):
+        text = unicodedata.normalize("NFD", text.lower()).replace("\u093c", "").replace("\u0901", "\u0902")
+        return " ".join(re.sub(r"[^\w\s\u0900-\u0963\u0966-\u097f]", " ", text).split())
+    a, b = plain(want), plain(got)
+    row = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        previous, row[0] = row[0], i
+        for j, y in enumerate(b, 1):
+            previous, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, previous + (x != y))
+    return row[-1] / max(len(a), 1)
+
+
 class SentenceChunker:
-    """Turns a token stream into speakable sentences."""
+    """Turns a token stream into speakable sentences.
+
+    The first piece may end at a comma, so that speech starts sooner.
+    """
 
     MIN = 16
     MAX = 220
-    _END = re.compile(r"(?:(?<![0-9०-९])\.|[!?।॥])[\"')\]]*(?=\s)|\n")
+    FIRST_MAX = 90
+    _END = re.compile(r"[.!?।॥][\"')\]]*(?=\s)|\n")
+    _CLAUSE = re.compile(r"[,;:](?=\s)")
+    _LIST_NUMBER = re.compile(r"(?:^|\n)\s*[0-9०-९]{1,2}\.$")
 
     def __init__(self):
         self.buffer = ""
+        self.first = True
+
+    def _cut(self):
+        for match in self._END.finditer(self.buffer):
+            if match.end() >= self.MIN and not self._LIST_NUMBER.search(self.buffer[: match.end()]):
+                return match.end()
+        if self.first:
+            for match in self._CLAUSE.finditer(self.buffer):
+                if match.end() >= self.MIN + 8:
+                    return match.end()
+        limit = self.FIRST_MAX if self.first else self.MAX
+        if len(self.buffer) <= limit:
+            return None
+        window = self.buffer[:limit]
+        cut = max(window.rfind(", "), window.rfind("; "), window.rfind(": "))
+        if cut < self.MIN:
+            cut = window.rfind(" ")
+        return cut + 1 if cut > 0 else limit
 
     def feed(self, text: str) -> list:
         self.buffer += text
         out = []
-        while True:
-            cut = None
-            for match in self._END.finditer(self.buffer):
-                if match.end() >= self.MIN:
-                    cut = match.end()
-                    break
-            if cut is None and len(self.buffer) > self.MAX:
-                window = self.buffer[: self.MAX]
-                cut = max(window.rfind(", "), window.rfind("; "), window.rfind(": "))
-                if cut < self.MIN:
-                    cut = window.rfind(" ")
-                cut = cut + 1 if cut > 0 else self.MAX
-            if cut is None:
-                return out
+        while (cut := self._cut()) is not None:
             sentence, self.buffer = self.buffer[:cut].strip(), self.buffer[cut:]
             if sentence:
                 out.append(sentence)
+                self.first = False
+        return out
 
     def flush(self) -> list:
         sentence, self.buffer = self.buffer.strip(), ""

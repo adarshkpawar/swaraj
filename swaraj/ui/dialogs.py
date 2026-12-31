@@ -198,7 +198,7 @@ class SettingsDialog(Dialog):
         self._entry("Longest reply (tokens)", "max_tokens", str(settings.max_tokens))
         self._combo("CPU threads (0 = auto)", "threads",
                     [str(n) for n in range(0, hardware.physical_cores() + 1)], str(settings.threads))
-        self._combo("Speech recognition", "stt_model", list(stts), self._label(stts, settings.stt_model))
+        self._combo("English speech recognition", "stt_model", list(stts), self._label(stts, settings.stt_model))
         for code in ("mr", "hi", "en"):
             voices = self.lookups[f"voice_{code}"] = catalog.voice_choices(code)
             current = catalog.voice_for(code, settings.voices)
