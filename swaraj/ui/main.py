@@ -32,8 +32,7 @@ class App:
         self.banner_job = None
 
         root.title("स्वराज — Offline AI Assistant")
-        root.geometry("900x740")
-        root.minsize(680, 600)
+        theme.fit_window(root, 900, 740)
         if os.name == "nt":
             root.iconbitmap(default=str(paths.resource_dir() / "swaraj.ico"))
         theme.apply(root)

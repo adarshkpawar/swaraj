@@ -36,6 +36,16 @@ class Dialog(tk.Toplevel):
         self.body.pack(fill="both", expand=True)
         self.messages = queue.Queue()
         self.after(100, self._pump)
+        self.after_idle(self._show_whole)
+
+    def _show_whole(self):
+        """Open over the main window, but never partly off the screen."""
+        self.update_idletasks()
+        left, top, right, bottom = theme.work_area(self)
+        width, height = self.winfo_reqwidth() + 16, self.winfo_reqheight() + 40
+        x = min(max(self.app.root.winfo_rootx() + 40, left), max(right - width, left))
+        y = min(max(self.app.root.winfo_rooty() + 20, top), max(bottom - height, top))
+        self.geometry(f"+{x}+{y}")
 
     def post(self, function, *args):
         """Called from worker threads; Tk is only touched on its own thread."""
@@ -184,21 +194,19 @@ class SettingsDialog(Dialog):
     def __init__(self, app):
         super().__init__(app, "Settings")
         settings = app.settings
-        self.row = 0
         self.variables = {}
-        self.body.columnconfigure(1, weight=1)
+        buttons = ttk.Frame(self.body)  # placed first, so that Save is visible on any screen
+        buttons.pack(side="bottom", fill="x", pady=(10, 0))
+        ttk.Button(buttons, text="Save", style="Accent.TButton", command=self.save).pack(side="right")
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right", padx=8)
+        ttk.Button(buttons, text="Reset personality", command=self._reset_prompt).pack(side="left")
+        self.tabs = ttk.Notebook(self.body)
+        self.tabs.pack(fill="both", expand=True)
 
         llms = {i["name"]: i["id"] for i in catalog.by_kind("llm")}
         stts = {i["name"]: i["id"] for i in catalog.by_kind("stt")}
         self.lookups = {"llm_model": llms, "stt_model": stts}
-        self._combo("Engine", "backend", ["builtin", "ollama"], settings.backend)
-        self._combo("Language model", "llm_model", list(llms), self._label(llms, settings.llm_model))
-        self._entry("Ollama model", "ollama_model", settings.ollama_model)
-        self._combo("Context length", "context", ["2048", "4096"], str(settings.context))
-        self._entry("Longest reply (tokens)", "max_tokens", str(settings.max_tokens))
-        self._combo("CPU threads (0 = auto)", "threads",
-                    [str(n) for n in range(0, hardware.physical_cores() + 1)], str(settings.threads))
-        self._combo("English speech recognition", "stt_model", list(stts), self._label(stts, settings.stt_model))
+        self._page("Voice")
         for code in ("mr", "hi", "en"):
             voices = self.lookups[f"voice_{code}"] = catalog.voice_choices(code)
             current = catalog.voice_for(code, settings.voices)
@@ -210,50 +218,59 @@ class SettingsDialog(Dialog):
                     settings.input_device or "(system default)")
         self._combo("Speakers", "output_device", ["(system default)", *list_devices("output")],
                     settings.output_device or "(system default)")
-        self._combo("Unload models after idle (minutes, 0 = never)", "idle_unload_minutes",
-                    ["0", "5", "10", "30"], str(settings.idle_unload_minutes))
         self._check("Speak replies aloud", "speak_replies", settings.speak_replies)
         self._check("Start speaking while the reply is still being written", "stream_speech",
                     settings.stream_speech)
         self._check("Keep chat history on this PC", "save_history", settings.save_history)
         self._check("Keep microphone recordings (off: never written to disk)", "save_recordings",
                     settings.save_recordings)
-        ttk.Label(self.body, text="Personality (system prompt)").grid(row=self.row, column=0, sticky="nw", pady=4)
-        self.prompt = tk.Text(self.body, height=4, width=48, wrap="word", bg=theme.FIELD, fg=theme.TEXT,
+        self._page("Model and personality")
+        self._combo("Engine", "backend", ["builtin", "ollama"], settings.backend)
+        self._combo("Language model", "llm_model", list(llms), self._label(llms, settings.llm_model))
+        self._entry("Ollama model", "ollama_model", settings.ollama_model)
+        self._combo("Context length", "context", ["2048", "4096"], str(settings.context))
+        self._entry("Longest reply (tokens)", "max_tokens", str(settings.max_tokens))
+        self._combo("CPU threads (0 = auto)", "threads",
+                    [str(n) for n in range(0, hardware.physical_cores() + 1)], str(settings.threads))
+        self._combo("English speech recognition", "stt_model", list(stts), self._label(stts, settings.stt_model))
+        self._combo("Unload models after idle (minutes, 0 = never)", "idle_unload_minutes",
+                    ["0", "5", "10", "30"], str(settings.idle_unload_minutes))
+        ttk.Label(self.page, text="Personality (system prompt)").grid(row=self.row, column=0, sticky="nw", pady=4)
+        self.prompt = tk.Text(self.page, height=4, width=48, wrap="word", bg=theme.FIELD, fg=theme.TEXT,
                               insertbackground=theme.TEXT, relief="flat", font=theme.font(10))
         self.prompt.insert("1.0", settings.system_prompt)
         self.prompt.grid(row=self.row, column=1, sticky="ew", pady=4)
-        self.row += 1
-        buttons = ttk.Frame(self.body)
-        buttons.grid(row=self.row, column=0, columnspan=2, sticky="e", pady=(8, 0))
-        ttk.Button(buttons, text="Reset personality", command=self._reset_prompt).pack(side="left", padx=4)
-        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="left", padx=4)
-        ttk.Button(buttons, text="Save", style="Accent.TButton", command=self.save).pack(side="left")
+
+    def _page(self, title):
+        self.row = 0
+        self.page = ttk.Frame(self.tabs, padding=10)
+        self.page.columnconfigure(1, weight=1)
+        self.tabs.add(self.page, text=title)
 
     @staticmethod
     def _label(lookup, value):
         return next((label for label, key in lookup.items() if key == value), "")
 
     def _place(self, label, widget):
-        ttk.Label(self.body, text=label).grid(row=self.row, column=0, sticky="w", pady=2, padx=(0, 12))
+        ttk.Label(self.page, text=label).grid(row=self.row, column=0, sticky="w", pady=2, padx=(0, 12))
         widget.grid(row=self.row, column=1, sticky="ew", pady=2)
         self.row += 1
 
     def _combo(self, label, key, values, current):
         variable = self.variables[key] = tk.StringVar(value=current)
-        self._place(label, ttk.Combobox(self.body, textvariable=variable, values=values, state="readonly", width=40))
+        self._place(label, ttk.Combobox(self.page, textvariable=variable, values=values, state="readonly", width=40))
 
     def _entry(self, label, key, current):
         variable = self.variables[key] = tk.StringVar(value=current)
-        self._place(label, ttk.Entry(self.body, textvariable=variable))
+        self._place(label, ttk.Entry(self.page, textvariable=variable))
 
     def _scale(self, label, key, low, high, current):
         variable = self.variables[key] = tk.DoubleVar(value=current)
-        self._place(label, ttk.Scale(self.body, variable=variable, from_=low, to=high))
+        self._place(label, ttk.Scale(self.page, variable=variable, from_=low, to=high))
 
     def _check(self, label, key, current):
         variable = self.variables[key] = tk.BooleanVar(value=current)
-        ttk.Checkbutton(self.body, text=label, variable=variable).grid(
+        ttk.Checkbutton(self.page, text=label, variable=variable).grid(
             row=self.row, column=0, columnspan=2, sticky="w", pady=1)
         self.row += 1
 

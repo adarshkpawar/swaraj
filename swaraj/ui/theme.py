@@ -39,6 +39,9 @@ def apply(root: tk.Tk):
               foreground=[("disabled", "#4a6375")])
     style.configure("Accent.TButton", background=ACCENT, foreground="#141414")
     style.map("Accent.TButton", background=[("active", ACCENT_DARK), ("disabled", PANEL)])
+    style.configure("TNotebook", background=BG, borderwidth=0)
+    style.configure("TNotebook.Tab", background=PANEL, foreground=MUTED, padding=(14, 5))
+    style.map("TNotebook.Tab", background=[("selected", FIELD)], foreground=[("selected", TEXT)])
     for widget in ("TCombobox", "TEntry", "TSpinbox"):
         style.configure(widget, fieldbackground=FIELD, foreground=TEXT, insertcolor=TEXT,
                         arrowcolor=TEXT, background=FIELD)
@@ -54,3 +57,27 @@ def apply(root: tk.Tk):
     root.option_add("*TCombobox*Listbox.background", FIELD)
     root.option_add("*TCombobox*Listbox.foreground", TEXT)
     root.option_add("*TCombobox*Listbox.selectBackground", ACCENT_DARK)
+
+
+def work_area(window) -> tuple:
+    """(left, top, right, bottom) of the screen without the taskbar."""
+    try:
+        import ctypes.wintypes
+
+        area = ctypes.wintypes.RECT()
+        if ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(area), 0):
+            return area.left, area.top, area.right, area.bottom
+    except (ImportError, AttributeError, OSError):
+        pass
+    return 0, 0, window.winfo_screenwidth(), window.winfo_screenheight() - 40
+
+
+def fit_window(window, width: int, height: int) -> None:
+    """Centre the main window at this size (for 100 % display scaling), always wholly visible."""
+    scale = max(1.0, window.winfo_fpixels("1i") / 96)
+    left, top, right, bottom = work_area(window)
+    frame = int(40 * scale)  # title bar and borders, which the size below leaves out
+    width = min(int(width * scale), right - left - 16)
+    height = min(int(height * scale), bottom - top - frame)
+    window.geometry(f"{width}x{height}+{left + (right - left - width) // 2}+{top + (bottom - top - frame - height) // 2}")
+    window.minsize(min(int(680 * scale), width), min(int(560 * scale), height))
