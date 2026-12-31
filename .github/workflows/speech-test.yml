@@ -30,4 +30,4 @@ jobs:
           key: engines-${{ hashFiles('packaging/versions.json', 'packaging/engines.ps1') }}
       - run: .\packaging\engines.ps1
       - run: pip install --quiet -r requirements.txt
-      - run: python tools/speech_test.py ${{ matrix.language }}
+      - run: python tools/speech_test.py ${{ matrix.language }} 30

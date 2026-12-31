@@ -4,6 +4,7 @@ usage: python tools/speech_test.py mr|hi|en [clips]
 """
 import csv
 import io
+import json
 import re
 import sys
 import tarfile
@@ -122,8 +123,16 @@ def main():
     speech = SpeechToText()
     speech.whisper, speech.indic = whisper, indic
     print("Auto mode chose:", [speech.transcribe(samples, "auto")[1] for _, samples in data])
-    print("Auto mode on the first 2.5 s only:",
-          [speech.transcribe(samples[8000:48000], "auto")[1] for _, samples in data])
+    # Short questions: 2.5 s and 4 s of speech, starting where the person starts talking.
+    for length in (2.5, 4.0):
+        for _, samples in data:
+            loud = np.abs(samples.astype(np.int32)) > np.abs(samples.astype(np.int32)).max() * 0.1
+            piece = samples[max(0, int(np.argmax(loud)) - 1600):][: int(length * 16000)]
+            heard, guess = whisper.transcribe(piece, "auto")
+            mr, hi = indic.transcribe("mr", piece), indic.transcribe("hi", piece)
+            print("DATA", json.dumps({"want": language, "seconds": length, "whisper": guess, "text": heard,
+                                      "mr": mr, "hi": hi, "chose": speech.transcribe(piece, "auto")[1]},
+                                     ensure_ascii=False), flush=True)
     whisper.unload()
 
 
