@@ -1,0 +1,117 @@
+name: Build and test Windows app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      SWARAJ_DATA: ${{ github.workspace }}\testdata
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore built engines
+        uses: actions/cache@v4
+        with:
+          path: engines
+          key: engines-${{ hashFiles('packaging/versions.json', 'packaging/engines.ps1') }}
+
+      - name: Build engines, app, portable zip and installer
+        run: .\packaging\build.ps1
+
+      - name: Unit tests
+        run: |
+          $env:SWARAJ_DATA = "$env:RUNNER_TEMP\unit"
+          python -m unittest discover -s tests -v
+
+      - name: Restore models
+        uses: actions/cache@v4
+        with:
+          path: testdata/models
+          key: models-${{ hashFiles('swaraj/models.json') }}
+
+      - name: Download models with the packaged app
+        run: |
+          .\dist\Swaraj\swaraj-cli.exe --setup-cli --yes
+          if ($LASTEXITCODE -ne 0) { throw "Model download failed" }
+
+      - name: Cut off internet access for the app and its engines
+        run: |
+          $app = "${{ github.workspace }}\dist\Swaraj"
+          foreach ($exe in "swaraj-cli.exe", "Swaraj.exe", "engines\llama\llama-server.exe", "engines\whisper\whisper-server.exe") {
+            New-NetFirewallRule -DisplayName "offline-test $exe" -Direction Outbound -Action Block -Program "$app\$exe" | Out-Null
+          }
+          # Prove the block works: fetching an optional model must now fail.
+          .\dist\Swaraj\swaraj-cli.exe --setup-cli --all --yes
+          if ($LASTEXITCODE -eq 0) { throw "The app could still reach the internet" }
+          "Confirmed: the packaged app cannot reach the internet." 
+          exit 0
+
+      - name: End-to-end test and benchmark, offline
+        run: |
+          .\dist\Swaraj\swaraj-cli.exe --benchmark --out "$PWD\benchmark-windows-ci.md"
+          $code = $LASTEXITCODE
+          if (Test-Path benchmark-windows-ci.md) { Get-Content benchmark-windows-ci.md -Encoding utf8 }
+          if ($code -ne 0) { throw "The end-to-end test found problems" }
+
+      - name: Screenshot of the window
+        run: |
+          $app = Start-Process .\dist\Swaraj\Swaraj.exe -PassThru
+          Start-Sleep -Seconds 40
+          if ($app.HasExited) { throw "The window closed by itself" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+          $bitmap.Save("$PWD\window.png")
+          Stop-Process -Id $app.Id
+
+      - name: Install and uninstall test
+        run: |
+          $setup = Get-ChildItem release\*-Setup.exe | Select-Object -First 1
+          if (-not $setup) { throw "No installer was built" }
+          Start-Process $setup.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/DIR=C:\SwarajTest" -Wait
+          $env:SWARAJ_DATA = ""
+          & C:\SwarajTest\swaraj-cli.exe --info
+          if ($LASTEXITCODE -ne 0) { throw "The installed app did not run" }
+          Start-Process C:\SwarajTest\unins000.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES" -Wait
+
+      - name: Keep the test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            benchmark-windows-ci.md
+            window.png
+            testdata/logs/
+          if-no-files-found: ignore
+
+      - name: Publish downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content swaraj\__init__.py | Select-String '__version__ = "(.+)"').Matches.Groups[1].Value
+          $tag = "v$version"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Swaraj $version" --notes "Setup.exe installs Swaraj. The portable zip runs without installing." --target $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { throw "Could not create the release" }
+          }
+          gh release upload $tag (Get-ChildItem release\*).FullName benchmark-windows-ci.md --clobber
+          if ($LASTEXITCODE -ne 0) { throw "Could not upload the downloads" }

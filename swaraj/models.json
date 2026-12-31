@@ -1,0 +1,219 @@
+{
+ "items": [
+  {
+   "id": "qwen3.5-2b",
+   "kind": "llm",
+   "name": "Qwen 3.5 2B Q4_K_M (language model)",
+   "required": true,
+   "license": "Apache-2.0",
+   "files": [
+    {
+     "name": "llm/qwen3.5-2b-q4_K_M.gguf",
+     "url": "https://registry.ollama.ai/v2/library/qwen3.5/blobs/sha256:20cb277f0967ace47b0b5d5658e5e494a88937f7378b74b5a266496400938f4c",
+     "size": 1274396992,
+     "sha256": "20cb277f0967ace47b0b5d5658e5e494a88937f7378b74b5a266496400938f4c"
+    }
+   ]
+  },
+  {
+   "id": "gemma3-4b",
+   "kind": "llm",
+   "name": "Gemma 3 4B (much better Marathi, slower, more RAM)",
+   "license": "Gemma Terms of Use",
+   "files": [
+    {
+     "name": "llm/gemma3-4b.gguf",
+     "url": "https://registry.ollama.ai/v2/library/gemma3/blobs/sha256:f06e91e18fc74295d0c781bf91622508c75655e2c18ed869d52447ffe1e667e1",
+     "size": 2499012288,
+     "sha256": "f06e91e18fc74295d0c781bf91622508c75655e2c18ed869d52447ffe1e667e1"
+    }
+   ]
+  },
+  {
+   "id": "qwen3.5-0.8b",
+   "kind": "llm",
+   "name": "Qwen 3.5 0.8B (low-memory fallback)",
+   "license": "Apache-2.0",
+   "files": [
+    {
+     "name": "llm/Qwen3.5-0.8B-Q4_K_M.gguf",
+     "url": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf",
+     "size": 532517120,
+     "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517"
+    }
+   ]
+  },
+  {
+   "id": "qwen3-1.7b",
+   "kind": "llm",
+   "name": "Qwen 3 1.7B (fallback)",
+   "license": "Apache-2.0",
+   "files": [
+    {
+     "name": "llm/Qwen3-1.7B-Q4_K_M.gguf",
+     "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/d7f544eead698dbd1f15126ef60b45a1e1933222/Qwen3-1.7B-Q4_K_M.gguf",
+     "size": 1107409472,
+     "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897"
+    }
+   ]
+  },
+  {
+   "id": "whisper-base",
+   "kind": "stt",
+   "name": "Whisper Base (speech recognition)",
+   "required": true,
+   "license": "MIT",
+   "files": [
+    {
+     "name": "stt/ggml-base-q5_1.bin",
+     "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base-q5_1.bin",
+     "size": 59707625,
+     "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
+    }
+   ]
+  },
+  {
+   "id": "whisper-tiny",
+   "kind": "stt",
+   "name": "Whisper Tiny (faster, less accurate)",
+   "license": "MIT",
+   "files": [
+    {
+     "name": "stt/ggml-tiny-q5_1.bin",
+     "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-tiny-q5_1.bin",
+     "size": 32152673,
+     "sha256": "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
+    }
+   ]
+  },
+  {
+   "id": "whisper-small",
+   "kind": "stt",
+   "name": "Whisper Small (slower, more accurate)",
+   "license": "MIT",
+   "files": [
+    {
+     "name": "stt/ggml-small-q5_1.bin",
+     "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small-q5_1.bin",
+     "size": 190085487,
+     "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"
+    }
+   ]
+  },
+  {
+   "id": "mr-google",
+   "kind": "tts",
+   "language": "mr",
+   "name": "Marathi voices (9 speakers)",
+   "required": true,
+   "license": "CC BY-SA 4.0",
+   "speakers": 9,
+   "files": [
+    {
+     "name": "tts/mr_IN-google-medium.onnx",
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/mr/mr_IN/google/medium/mr_IN-google-medium.onnx",
+     "size": 76768179,
+     "sha256": "c6a6e32a2e0791e0651a2df6758c46d06f1edf7c7041a0c2671657836343ccf0"
+    },
+    {
+     "name": "tts/mr_IN-google-medium.onnx.json",
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/mr/mr_IN/google/medium/mr_IN-google-medium.onnx.json",
+     "size": 6467,
+     "sha256": "69f67397abae6715d0f44366437817d7cbf8b3d72fe293be07d712f5979b05cc"
+    }
+   ]
+  },
+  {
+   "id": "hi-rasa_female",
+   "kind": "tts",
+   "language": "hi",
+   "name": "Hindi voice, female",
+   "required": true,
+   "license": "CC BY 4.0",
+   "speakers": 1,
+   "files": [
+    {
+     "name": "tts/hi_IN-rasa_female-medium.onnx",
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/hi/hi_IN/rasa_female/medium/hi_IN-rasa_female-medium.onnx",
+     "size": 63221984,
+     "sha256": "f382df5e397ec90d051731e5eb96c3489a5b0485c45e719b947007d50fb76f55"
+    },
+    {
+     "name": "tts/hi_IN-rasa_female-medium.onnx.json",
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/hi/hi_IN/rasa_female/medium/hi_IN-rasa_female-medium.onnx.json",
+     "size": 6348,
+     "sha256": "f196eba2adf07539978e18f97aecb48aac7c434281380e298d535856e1633a06"
+    }
+   ]
+  },
+  {
+   "id": "hi-rasa_male",
+   "kind": "tts",
+   "language": "hi",
+   "name": "Hindi voice, male",
+   "required": false,
+   "license": "CC BY 4.0",
+   "speakers": 1,
+   "files": [
+    {
+     "name": "tts/hi_IN-rasa_male-medium.onnx",
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/hi/hi_IN/rasa_male/medium/hi_IN-rasa_male-medium.onnx",
+     "size": 63221984,
+     "sha256": "550ec2c1171d08848692e9a6159371c87d261a8b2a2e402cd38c5bc00eb56273"
+    },
+    {
+     "name": "tts/hi_IN-rasa_male-medium.onnx.json",
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/hi/hi_IN/rasa_male/medium/hi_IN-rasa_male-medium.onnx.json",
+     "size": 6346,
+     "sha256": "a378730a672c46dd922d410cb2755ecb76b4a072d27d07ab5cd6276c44017884"
+    }
+   ]
+  },
+  {
+   "id": "en-kristin",
+   "kind": "tts",
+   "language": "en",
+   "name": "English voice, female",
+   "required": true,
+   "license": "public domain",
+   "speakers": 1,
+   "files": [
+    {
+     "name": "tts/en_US-kristin-medium.onnx",
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/en/en_US/kristin/medium/en_US-kristin-medium.onnx",
+     "size": 63531379,
+     "sha256": "5849957f929cbf720c258f8458692d6103fff2f0e3d3b19c8259474bb06a18d4"
+    },
+    {
+     "name": "tts/en_US-kristin-medium.onnx.json",
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/en/en_US/kristin/medium/en_US-kristin-medium.onnx.json",
+     "size": 4968,
+     "sha256": "5681426d4aead22195de70531eeeeddb46493cfaffc5764b2ea3db73428b651c"
+    }
+   ]
+  },
+  {
+   "id": "en-john",
+   "kind": "tts",
+   "language": "en",
+   "name": "English voice, male",
+   "required": false,
+   "license": "public domain",
+   "speakers": 1,
+   "files": [
+    {
+     "name": "tts/en_US-john-medium.onnx",
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/en/en_US/john/medium/en_US-john-medium.onnx",
+     "size": 63531379,
+     "sha256": "789c6c875726e627ddee93d51d8727859abe9c091c3d141591f4b83c2072e988"
+    },
+    {
+     "name": "tts/en_US-john-medium.onnx.json",
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/en/en_US/john/medium/en_US-john-medium.onnx.json",
+     "size": 4965,
+     "sha256": "af60f177b6b550f3d7a302720c0fb89e7f94a82b5dca464775ef63b1c69ba09a"
+    }
+   ]
+  }
+ ]
+}
