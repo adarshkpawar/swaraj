@@ -21,7 +21,7 @@ class Settings:
     backend: str = "builtin"  # "builtin" (bundled llama.cpp) or "ollama"
     llm_model: str = "qwen3.5-2b"
     ollama_model: str = "qwen3.5:2b-q4_K_M"
-    context: int = 2048
+    context: int = 4096  # 26 MB more than 2048, and long chats are not forgotten
     max_tokens: int = 320
     temperature: float = 0.3
     threads: int = 0  # 0 = number of physical cores

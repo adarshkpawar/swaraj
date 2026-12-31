@@ -265,6 +265,8 @@ def run(settings, log=print, cancel=None, turns: int = 10, out: Path = None) -> 
                     error = bench.last("error") or {}
                     problem(f"Turn {number} gave no answer. {error.get('text', '')}")
                     continue
+                if question == "What is my name?" and "asha" not in reply["text"].lower():
+                    problem(f"Turn {number}: forgot the name: {reply['text'][:80]}")
                 totals.append(turn.metrics.get("total_s", 0))
                 lines.append(f"| {number} | {_cell(question)} | {_seconds(turn.metrics.get('first_token_s'))} | "
                              f"{_seconds(turn.metrics.get('first_audio_s'))} | "

@@ -95,8 +95,8 @@ class SpeechToText:
             return self.indic.transcribe(language, samples)[0], language
         english, detected = self.whisper.transcribe(samples, "auto", cancel)
         marathi, sure_mr = self.indic.transcribe("mr", samples)
-        if cancel is not None and cancel.is_set():
-            raise Cancelled()
+        if cancel is not None:
+            cancel.check()
         hindi, sure_hi = self.indic.transcribe("hi", samples)
         if detected == "en" and max(sure_mr, sure_hi) < self.SURE:
             return english, "en"

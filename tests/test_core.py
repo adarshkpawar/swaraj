@@ -73,7 +73,10 @@ class Text(unittest.TestCase):
                                     ("sinhala", {"mr": -.1, "hi": -.3}, "mr"), ("mr", {"mr": -.3, "hi": -.1}, "hi"),
                                     ("hi", {"mr": -.1, "hi": -.11}, "hi"), ("hi", {"mr": -.1, "hi": -.4}, "mr")):
             speech.whisper, speech.indic = Whisper(found), Indic(**scores)
-            self.assertEqual(speech.transcribe(None, "auto")[1], want)
+            self.assertEqual(speech.transcribe(None, "auto", CancelToken())[1], want)
+        stopped = CancelToken()
+        stopped.cancel()
+        self.assertRaises(Cancelled, speech.transcribe, None, "auto", stopped)
 
     def test_long_text_without_stops_is_split(self):
         parts = SentenceChunker().feed("word " * 100)
