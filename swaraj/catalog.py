@@ -43,8 +43,7 @@ def required() -> list:
 def ready(settings) -> bool:
     """Enough is installed to answer (voices are optional: replies can be text only)."""
     speech, model = get(settings.stt_model), get(settings.llm_model)
-    return bool(speech and installed(speech) and all(installed(i) for i in by_kind("indic"))
-                and (settings.backend == "ollama" or (model and installed(model))))
+    return bool(speech and installed(speech) and (settings.backend == "ollama" or (model and installed(model))))
 
 
 def voice_for(language: str, chosen: dict):

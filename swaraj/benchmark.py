@@ -15,7 +15,7 @@ from .audio import RATE, resample
 from .textutil import letter_errors
 
 TESTS = [
-    # name, spoken language, language setting, question, how the question may be written down
+    # name, spoken language, language setting, question, the question as it is spoken and written down
     ("English", "en", "en", "Explain artificial intelligence in two sentences.", ""),
     ("Marathi", "mr", "mr", "कृत्रिम बुद्धिमत्ता म्हणजे काय? सोप्या भाषेत सांग.", ""),
     ("Hindi", "hi", "hi", "मुझे एक छोटा ईमेल लिखकर बताओ।", ""),
@@ -186,7 +186,7 @@ def run(settings, log=print, cancel=None, turns: int = 10, out: Path = None) -> 
                 log(f"Voice test: {name}")
                 bench.settings.language = setting
                 assistant.new_conversation()
-                audio = spoken_audio(assistant, question, language)
+                audio = spoken_audio(assistant, spelling or question, language)
                 if audio is None:
                     problem(f"{name}: no {language} voice installed")
                     continue
@@ -197,8 +197,8 @@ def run(settings, log=print, cancel=None, turns: int = 10, out: Path = None) -> 
                     error = bench.last("error") or bench.last("notice") or {}
                     problem(f"{name}: no answer. {error.get('text', '')}")
                     continue
-                answers.append((name, question, heard["text"], reply["text"]))
-                errors = min(letter_errors(w, heard["text"]) for w in (question, spelling or question))
+                answers.append((name, spelling or question, heard["text"], reply["text"]))
+                errors = letter_errors(spelling or question, heard["text"])
                 if errors > 0.3 or heard["language"] != language:
                     problem(f"{name}: misheard ({errors:.0%} of letters wrong): {heard['text']}")
                 lines.append(f"| {name} | {errors:.0%} | {_seconds(metrics.get('transcribe_s'))} | "

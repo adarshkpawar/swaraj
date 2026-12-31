@@ -9,8 +9,15 @@ import numpy as np
 from .engine import EngineError
 
 
+def with_silence(samples: np.ndarray, rate: int = 16000) -> np.ndarray:
+    """The model often hears nothing in short clips. A second of silence before the speech, and
+    enough after it to make eight seconds, cures that (30 human recordings per language)."""
+    after = max(rate, 7 * rate - len(samples))
+    return np.concatenate([np.zeros(rate, samples.dtype), samples, np.zeros(after, samples.dtype)])
+
+
 class IndicSTT:
-    """One small model per language. Both can stay loaded: each needs roughly 200 MB."""
+    """One small model per language. Both can stay loaded: each needs roughly 220 MB."""
 
     def __init__(self):
         self._models = {}
@@ -31,7 +38,7 @@ class IndicSTT:
                     with warnings.catch_warnings():
                         warnings.simplefilter("ignore")
                         self._models[language] = onnx_asr.load_model(
-                            kind, folder, quantization="int8", sess_options=options,
+                            kind, folder, quantization="mixed", sess_options=options,
                             providers=["CPUExecutionProvider"]).with_timestamps()
                 except Exception as error:
                     raise EngineError(f"The {language} speech model could not be loaded: {error}") from None
@@ -40,7 +47,8 @@ class IndicSTT:
     def transcribe(self, language: str, samples: np.ndarray, rate: int = 16000):
         """Return (text, confidence). Confidence is the mean token log-probability; 0 is certain."""
         try:
-            result = self._models[language].recognize(samples.astype(np.float32) / 32768, sample_rate=rate)
+            result = self._models[language].recognize(
+                with_silence(samples, rate).astype(np.float32) / 32768, sample_rate=rate)
         except Exception as error:
             raise EngineError(f"Speech recognition failed: {error}") from None
         scores = result.logprobs or []

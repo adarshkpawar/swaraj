@@ -16,6 +16,11 @@ if (-not (Test-Path engines\llama\llama-server.exe) -or -not (Test-Path engines\
     Write-Host "or build them with packaging\engines.ps1 (needs Visual Studio C++ tools)."
     exit 1
 }
+if (-not (Test-Path speech\indic-mr\model.mixed.onnx) -or -not (Test-Path speech\indic-hi\model.mixed.onnx)) {
+    Write-Host "Speech models are missing. Copy the 'speech' folder from the portable zip,"
+    Write-Host "or run: pip install -r requirements-build.txt; python packaging\speech_models.py"
+    exit 1
+}
 
 if (Get-Command ollama -ErrorAction SilentlyContinue) {
     Write-Host "Ollama is installed; you may choose it in Settings. Your models are left untouched."

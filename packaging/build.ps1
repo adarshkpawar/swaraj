@@ -10,11 +10,13 @@ function Invoke-Checked($exe, $arguments) {
 
 & "$PSScriptRoot\engines.ps1"
 Invoke-Checked python @("-m", "pip", "install", "--quiet", "-r", "requirements-build.txt")
+Invoke-Checked python @("packaging\speech_models.py")
 Invoke-Checked python @("tools\make_icon.py", "swaraj\swaraj.ico")
 Invoke-Checked python @("-m", "PyInstaller", "--noconfirm", "--clean", "packaging\swaraj.spec")
 
 $app = "$root\dist\Swaraj"
 Copy-Item "$root\engines" "$app\engines" -Recurse -Force
+Copy-Item "$root\speech" "$app\speech" -Recurse -Force
 Copy-Item README.md, LICENSE, THIRD_PARTY_LICENSES.md $app
 
 $version = (Get-Content swaraj\__init__.py | Select-String '__version__ = "(.+)"').Matches.Groups[1].Value

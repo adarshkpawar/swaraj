@@ -4,14 +4,13 @@ Speak or type in Marathi, Hindi or English and hear the answer. Speech recogniti
 language model and the voice all run on your own Windows PC. After the one-time model
 download no internet connection is needed.
 
-> **Do not use the first 1.0.0 download (31 December 2026) for voice.** It does not recognise Marathi
-> or Hindi speech properly. A fix is in progress.
+> **Use version 1.0.1 or later.** Version 1.0.0 does not recognise Marathi or Hindi speech properly.
 
 ## Install
 
-**Installer:** run `Swaraj-1.0.0-Setup.exe`. No administrator rights are needed. It suggests
+**Installer:** run `Swaraj-1.0.1-Setup.exe`. No administrator rights are needed. It suggests
 `D:\Swaraj` when a D drive with free space exists.
-**Portable:** unzip `Swaraj-1.0.0-portable.zip` into any folder and open `Swaraj.exe`.
+**Portable:** unzip `Swaraj-1.0.1-portable.zip` into any folder and open `Swaraj.exe`.
 
 The files are not code-signed, so Windows SmartScreen may show "Unknown publisher".
 
@@ -20,16 +19,17 @@ On first start the Setup window lists every model with its size. Press **Downloa
 | Download | Size | Needed |
 |---|---|---|
 | Qwen 3.5 2B Q4_K_M (the weights of Ollama's `qwen3.5:2b-q4_K_M`) | 1.27 GB | yes |
-| Marathi and Hindi speech recognition (AI4Bharat IndicConformer) | 138 MB each | yes |
 | Whisper Base Q5: English speech, language detection | 60 MB | yes |
 | Marathi voices (9 speakers) | 77 MB | yes |
 | Hindi voice, female | 63 MB | yes |
 | English voice, female | 64 MB | yes |
-| **Total needed** | **about 1.81 GB** | |
+| **Total needed** | **about 1.54 GB** | |
 | Gemma 3 4B: much better Marathi, slower, more RAM | 2.50 GB | optional |
 | Qwen 3.5 0.8B / Qwen 3 1.7B fallbacks | 0.53 / 1.11 GB | optional |
 | Whisper Tiny (faster, less accurate English) | 32 MB | optional |
 | Male Hindi / English voices | 63 MB each | optional |
+
+Marathi and Hindi speech recognition (AI4Bharat IndicConformer) comes with the app.
 
 ## Use
 

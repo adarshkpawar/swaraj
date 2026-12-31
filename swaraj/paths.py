@@ -53,6 +53,11 @@ def models_dir() -> Path:
     return sub_dir("models")
 
 
+def speech_dir(language: str) -> Path:
+    """The Marathi and Hindi speech models are shipped with the app."""
+    return Path(os.environ.get("SWARAJ_SPEECH") or (app_dir() / "speech")) / f"indic-{language}"
+
+
 def engine_exe(engine: str, name: str) -> Path:
     """engines/<engine>/<name>[.exe], overridable for development."""
     root = Path(os.environ.get("SWARAJ_ENGINES") or (app_dir() / "engines"))

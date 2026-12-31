@@ -32,6 +32,12 @@ jobs:
           path: engines
           key: engines-${{ hashFiles('packaging/versions.json', 'packaging/engines.ps1') }}
 
+      - name: Restore Marathi and Hindi speech models
+        uses: actions/cache@v4
+        with:
+          path: speech
+          key: speech-${{ hashFiles('packaging/speech_models.py') }}
+
       - name: Build engines, app, portable zip and installer
         run: .\packaging\build.ps1
 

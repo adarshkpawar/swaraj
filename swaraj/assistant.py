@@ -230,13 +230,7 @@ class Assistant:
 
     def load_stt(self, cancel=None):
         item = self._model(self.settings.stt_model, "speech recognition")
-        folders = {i["language"]: catalog.main_file(i).parent for i in catalog.by_kind("indic")
-                   if catalog.installed(i)}
-        language = self.settings.language
-        missing = [c for c in ("mr", "hi") if language in (c, "auto") and c not in folders]
-        if missing:
-            raise EngineError("Marathi or Hindi speech recognition is not downloaded yet. Open Setup.")
-        self.stt.load(language, catalog.main_file(item), folders, self.threads(), cancel)
+        self.stt.load(self.settings.language, catalog.main_file(item), self.threads(), cancel)
 
     @property
     def backend(self):

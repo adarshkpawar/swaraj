@@ -16,6 +16,7 @@ import numpy as np
 from swaraj import audio, catalog, config, downloader
 from swaraj.assistant import Assistant, fit_history
 from swaraj.cancel import CancelToken, Cancelled
+from swaraj.indic import with_silence
 from swaraj.storage import History
 from swaraj.stt import SpeechToText
 from swaraj.textutil import SentenceChunker, ThinkFilter, clean_for_speech, detect_language, is_stuck, letter_errors, requested_language
@@ -54,6 +55,11 @@ class Text(unittest.TestCase):
         self.assertEqual(letter_errors("Hello, World!", "hello world"), 0)
         self.assertGreater(letter_errors("कृत्रिम बुद्धिमत्ता म्हणजे काय", "Κрутрим будема ता मनजे"), 0.6)
 
+    def test_short_speech_is_surrounded_by_silence(self):
+        for seconds, total in ((2, 8), (6, 8), (10, 12)):
+            padded = with_silence(np.ones(seconds * 16000, np.int16))
+            self.assertEqual((len(padded), padded[15999], padded[16000]), (total * 16000, 0, 1))
+
     def test_auto_language_routing(self):
         class Whisper:
             def __init__(self, found): self.found = found
@@ -63,9 +69,9 @@ class Text(unittest.TestCase):
             def __init__(self, **scores): self.scores = scores
             def transcribe(self, language, samples): return language, self.scores[language]
         speech = SpeechToText()
-        for found, scores, want in (("en", {}, "en"), ("mr", {"mr": -.1}, "mr"), ("hi", {"hi": -.1}, "hi"),
-                                    ("sinhala", {"mr": -.1, "hi": -.3}, "mr"),
-                                    ("hi", {"mr": -.1, "hi": -.4}, "mr")):
+        for found, scores, want in (("en", {"mr": -.5, "hi": -.6}, "en"), ("en", {"mr": -.05, "hi": -.3}, "mr"),
+                                    ("sinhala", {"mr": -.1, "hi": -.3}, "mr"), ("mr", {"mr": -.3, "hi": -.1}, "hi"),
+                                    ("hi", {"mr": -.1, "hi": -.11}, "hi"), ("hi", {"mr": -.1, "hi": -.4}, "mr")):
             speech.whisper, speech.indic = Whisper(found), Indic(**scores)
             self.assertEqual(speech.transcribe(None, "auto")[1], want)
 

@@ -7,6 +7,7 @@ from .audio import to_wav
 from .cancel import Cancelled
 from .engine import EngineError, EngineServer, abort_on_cancel
 from .indic import IndicSTT
+from .paths import speech_dir
 
 _NAMES = {"marathi": "mr", "hindi": "hi", "english": "en", "sanskrit": "sa", "nepali": "ne",
           "urdu": "ur", "gujarati": "gu"}
@@ -69,20 +70,22 @@ class WhisperSTT:
 class SpeechToText:
     """Whisper for English, IndicConformer for Marathi and Hindi.
 
-    On human recordings Whisper Base got 90 % of Marathi letters wrong, IndicConformer 6 %.
+    On human recordings Whisper Base got 90 % of Marathi letters wrong, IndicConformer 5 %.
     """
 
-    UNSURE = -0.25  # IndicConformer scores its own language above this
+    # Chosen on 180 short human recordings (tools/speech_test.py).
+    SURE = -0.15  # better than this and it is Marathi or Hindi, even if Whisper says English
+    HINT = 0.02  # how much Whisper hearing Hindi counts
 
     def __init__(self):
         self.whisper, self.indic = WhisperSTT(), IndicSTT()
 
-    def load(self, language: str, whisper_model, indic_folders: dict, threads: int, cancel=None) -> None:
+    def load(self, language: str, whisper_model, threads: int, cancel=None) -> None:
         if language in ("en", "auto"):
             self.whisper.load(whisper_model, threads, cancel)
-        for code in ("mr", "hi") if language == "auto" else (language,):
-            if code in indic_folders:
-                self.indic.load(code, indic_folders[code], threads)
+        for code in ("mr", "hi"):
+            if language in (code, "auto"):
+                self.indic.load(code, speech_dir(code), threads)
 
     def transcribe(self, samples, language: str, cancel=None):
         """Return (text, language). `language` is 'auto', 'mr', 'hi' or 'en'."""
@@ -90,17 +93,16 @@ class SpeechToText:
             return self.whisper.transcribe(samples, "en", cancel)[0], "en"
         if language in ("mr", "hi"):
             return self.indic.transcribe(language, samples)[0], language
-        text, detected = self.whisper.transcribe(samples, "auto", cancel)
-        if detected == "en":
-            return text, "en"
-        first = "hi" if detected in ("hi", "ur") else "mr"
-        second = "mr" if first == "hi" else "hi"
-        text, confidence = self.indic.transcribe(first, samples)
-        if confidence < self.UNSURE or detected not in ("mr", "hi"):
-            other, other_confidence = self.indic.transcribe(second, samples)
-            if other_confidence > confidence:
-                return other, second
-        return text, first
+        english, detected = self.whisper.transcribe(samples, "auto", cancel)
+        marathi, sure_mr = self.indic.transcribe("mr", samples)
+        if cancel is not None and cancel.is_set():
+            raise Cancelled()
+        hindi, sure_hi = self.indic.transcribe("hi", samples)
+        if detected == "en" and max(sure_mr, sure_hi) < self.SURE:
+            return english, "en"
+        if sure_mr > sure_hi + (self.HINT if detected == "hi" else 0):
+            return marathi, "mr"
+        return hindi, "hi"
 
     def unload(self) -> None:
         self.whisper.unload()
