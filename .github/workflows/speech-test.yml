@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [mr, hi, en, spoken]
+        language: [robust-mr, robust-hi]
     env:
       PYTHONUTF8: "1"
     steps:

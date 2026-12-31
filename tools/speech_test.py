@@ -107,7 +107,97 @@ def spoken():
         print("MEAN", key, f"{np.mean(values):.0%}")
 
 
+def robust(language, count=30):
+    """Why does IndicConformer go blank on short clips, and what cures it?
+
+    The expected text of a cut clip is what the model hears in that stretch of the full recording.
+    """
+    import onnx_asr
+    import onnxruntime
+    from swaraj.audio import resample
+    from swaraj.textutil import letter_errors
+    from swaraj.tts import PiperTTS
+    downloader.download([catalog.get(n) for n in ("indic-mr", "indic-hi", "mr-google", "hi-rasa_female")])
+    models = {}
+    for code in ("mr", "hi"):
+        folder = catalog.main_file(catalog.get(f"indic-{code}")).parent
+        base = catalog.get(f"indic-{code}")["files"][0]["url"].rsplit("/", 1)[0]
+        for name in ("model.onnx", "model.onnx_data"):
+            if code == language and not (folder / name).exists():
+                urllib.request.urlretrieve(f"{base}/{name}", folder / name)
+        options = onnxruntime.SessionOptions()
+        options.intra_op_num_threads = 4
+        for kind in ("int8", None) if code == language else ("int8",):
+            models[code, kind or "fp32"] = onnx_asr.load_model(
+                "nemo-conformer-ctc", folder, quantization=kind, sess_options=options,
+                providers=["CPUExecutionProvider"]).with_timestamps()
+
+    def hear(clip, code=language, kind="int8"):
+        return models[code, kind].recognize(clip.astype(np.float32) / 32768, sample_rate=16000)
+
+    def after(result, start):
+        keep = [i for i, t in enumerate(result.timestamps or []) if t >= start]
+        text = "".join(result.tokens[i] for i in keep).strip()
+        scores = [result.logprobs[i] for i in keep]
+        return text, float(np.mean(scores)) if scores else -99.0
+
+    def tiled(clip, minimum, code=language, kind="int8"):
+        gap = np.zeros(4800, np.int16)
+        copies = max(2, int(np.ceil(minimum * 16000 / (len(clip) + len(gap)))))
+        whole = np.concatenate([x for _ in range(copies - 1) for x in (clip, gap)] + [clip])
+        return after(hear(whole, code, kind), (copies - 1) * (len(clip) + len(gap)) / 16000 - 0.12)
+
+    def loud(clip):
+        return (clip * (16000 / max(1, np.abs(clip.astype(np.int32)).max()))).astype(np.int16)
+
+    def tail(clip, seconds):
+        return np.concatenate([clip, np.zeros(max(0, int(seconds * 16000) - len(clip)), np.int16)])
+
+    ways = {"as now": lambda c: after(hear(c), -1), "fp32": lambda c: after(hear(c, kind="fp32"), -1),
+            "louder": lambda c: after(hear(loud(c)), -1), "silence to 8 s": lambda c: after(hear(tail(c, 8)), -1),
+            "twice": lambda c: tiled(c, 0), "repeat to 8 s": lambda c: tiled(c, 8),
+            "twice fp32": lambda c: tiled(c, 0, kind="fp32"), "twice louder": lambda c: tiled(loud(c), 0)}
+    data = clips(language, count)
+    sets = {2.5: [], 4.0: [], "synthetic": []}
+    for _, samples in data:
+        full = hear(samples)
+        level = np.abs(samples.astype(np.int32))
+        first = max(0, int(np.argmax(level > level.max() * 0.1)) - 1600)
+        for length in (2.5, 4.0):
+            end = first + int(length * 16000)
+            inside = [t for t, at in zip(full.tokens, full.timestamps) if first / 16000 <= at < end / 16000 - 0.1]
+            sets[length].append(("".join(inside).strip(), samples[first:end]))
+    voice = PiperTTS()
+    item = catalog.get("mr-google" if language == "mr" else "hi-rasa_female")
+    lines = (["कृत्रिम बुद्धिमत्ता म्हणजे काय? सोप्या भाषेत सांग.", "आज संध्याकाळी मी कोणती भाजी बनवू?",
+              "उद्या सकाळी मला लवकर उठव.", "माझ्या ऑफिस मीटिंगसाठी शॉर्ट अजेंडा तयार कर."] if language == "mr" else
+             ["मुझे एक छोटा ईमेल लिखकर बताओ।", "आज मौसम कैसा है?", "मेरे ऑफिस की मीटिंग के लिए एजेंडा बनाओ।"])
+    for speaker in range(3 if language == "mr" else 1):
+        for text in lines:
+            raw, rate = voice.synthesize(text, catalog.main_file(item), speaker=speaker)
+            sets["synthetic"].append((text, np.concatenate([np.zeros(4000, np.int16), resample(raw, rate)])))
+    for name, group in sets.items():
+        group = [(want, clip) for want, clip in group if len(want) > 5]
+        for way, run in ways.items():
+            errors, blank, spent = [], 0, time.monotonic()
+            for want, clip in group:
+                text, _ = run(clip)
+                errors.append(min(1.0, letter_errors(want, text)))
+                blank += len(text) < 0.3 * len(want)
+            spent = (time.monotonic() - spent) / len(group)
+            print(f"WAY {language} {name} | {way:15} | letters wrong {np.mean(errors):5.1%} | "
+                  f"blank {blank:2}/{len(group)} | {spent:.2f} s per clip", flush=True)
+        for way, run in (("as now", lambda c, code: after(hear(c, code), -1)),
+                         ("twice", lambda c, code: tiled(c, 0, code)), ("8 s", lambda c, code: tiled(c, 8, code))):
+            right = sum((run(c, "mr")[1] > run(c, "hi")[1]) == (language == "mr") for _, c in group)
+            print(f"LANG {language} {name} | {way} | right {right}/{len(group)}", flush=True)
+    for want, clip in sets["synthetic"][:4]:
+        print("EX", want, "|", ways["as now"](clip)[0], "|", ways["twice"](clip)[0], "|", ways["fp32"](clip)[0])
+
+
 def main():
+    if sys.argv[1].startswith("robust-"):
+        return robust(sys.argv[1][7:])
     if sys.argv[1] == "spoken":
         return spoken()
     language, count = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 12
