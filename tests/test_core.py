@@ -222,7 +222,7 @@ class Orchestrator(unittest.TestCase):
         assistant.close()
 
     def test_cancel_keeps_app_usable(self):
-        assistant, events = self.make(FakeBackend(["a "] * 500, delay=0.01))
+        assistant, events = self.make(FakeBackend([f"word{n} " for n in range(500)], delay=0.01))
         turn = assistant.send_text("Hi")
         time.sleep(0.1)
         assistant.cancel_reply()
