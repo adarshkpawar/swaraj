@@ -9,7 +9,8 @@ from .cancel import CancelToken, Cancelled
 from .engine import EngineError
 from .llm import BuiltinBackend, ContextTooLong, OllamaBackend
 from .stt import SpeechToText
-from .textutil import SentenceChunker, ThinkFilter, clean_for_speech, detect_language, requested_language
+from .textutil import (SentenceChunker, ThinkFilter, clean_for_speech, detect_language, is_stuck,
+                       requested_language)
 from .tts import PiperTTS, TTSError
 
 READY, LISTENING, TRANSCRIBING, THINKING, SPEAKING, ERROR = (
@@ -385,6 +386,9 @@ class Assistant:
             turn.cancel.check()
             count += 1
             take(think.feed(delta))
+            if is_stuck("".join(reply[-60:])):
+                stream.close()
+                break
         take(think.flush())
         turn.metrics["tokens"] = count
         if speaker:

@@ -123,6 +123,12 @@ class SentenceChunker:
         return [sentence] if sentence else []
 
 
+def is_stuck(text: str, limit: int = 5) -> bool:
+    """True when a small model has fallen into repeating one word."""
+    words = text[-400:].split()[-limit - 1:-1]  # the last word may be incomplete
+    return len(words) == limit and len(set(words)) == 1
+
+
 class ThinkFilter:
     """Drops <think>...</think> blocks in case a model emits them anyway."""
 

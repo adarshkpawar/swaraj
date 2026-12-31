@@ -67,6 +67,8 @@ class BuiltinBackend:
         body = {"messages": messages, "max_tokens": max_tokens, "temperature": temperature,
                 "top_p": 0.9, "repeat_penalty": 1.0,  # a penalty garbles Devanagari
                 "stream": True, "cache_prompt": True,
+                # Discourage repeating whole phrases (six or more tokens), not single words.
+                "dry_multiplier": 0.8, "dry_base": 1.75, "dry_allowed_length": 6, "dry_penalty_last_n": 256,
                 "chat_template_kwargs": {"enable_thinking": False}}
         headers = {"Authorization": f"Bearer {self.api_key}"}
         for line in _stream(self.server.port, "/v1/chat/completions", body, headers, cancel):

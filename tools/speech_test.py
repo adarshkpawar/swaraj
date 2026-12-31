@@ -75,7 +75,41 @@ def distance(a, b):
     return row[-1]
 
 
+def spoken():
+    """Why are first words lost? Synthetic questions with different lead-ins and speakers."""
+    from swaraj.tts import PiperTTS
+    from swaraj.audio import resample
+    from swaraj.textutil import letter_errors
+    downloader.download([catalog.get(n) for n in ("indic-mr", "indic-hi", "mr-google")])
+    voice, indic, noise = PiperTTS(), IndicSTT(), np.random.default_rng(0)
+    indic.load("mr", catalog.main_file(catalog.get("indic-mr")).parent, THREADS)
+    questions = [("कृत्रिम बुद्धिमत्ता म्हणजे काय? सोप्या भाषेत सांग.", ""), ("आज संध्याकाळी मी कोणती भाजी बनवू?", ""),
+                 ("उद्या सकाळी मला लवकर उठव.", ""),
+                 ("माझ्या office meeting साठी short agenda तयार कर.", "माझ्या ऑफिस मीटिंग साठी शॉर्ट अजेंडा तयार कर"),
+                 ("माझ्या ऑफिस मीटिंगसाठी शॉर्ट अजेंडा तयार कर.", "")]
+    totals = {}
+    for speaker in range(9):
+        for text, spelling in questions:
+            raw, rate = voice.synthesize(text, catalog.main_file(catalog.get("mr-google")), speaker=speaker)
+            speech = resample(raw, rate)
+            for pad in (0.0, 0.25, 0.6):
+                for hiss in (0, 3, 30):
+                    clip = np.concatenate([np.zeros(int(pad * 16000), np.int16), speech, np.zeros(4000, np.int16)])
+                    clip = np.clip(clip + noise.normal(0, hiss, len(clip)), -32768, 32767).astype(np.int16)
+                    got, sure = indic.transcribe("mr", clip)
+                    error = letter_errors(spelling or text, got)
+                    totals.setdefault((pad, hiss), []).append(error)
+                    totals.setdefault(f"speaker {speaker}", []).append(error)
+                    totals.setdefault(text, []).append(error)
+                    if speaker in (0, 1) and pad == 0.25:
+                        print(f"s{speaker} pad {pad} hiss {hiss}: {error:.0%} {got}", flush=True)
+    for key, values in totals.items():
+        print("MEAN", key, f"{np.mean(values):.0%}")
+
+
 def main():
+    if sys.argv[1] == "spoken":
+        return spoken()
     language, count = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 12
     names = ["whisper-base", "indic-mr", "indic-hi"]
     downloader.download([catalog.get(n) for n in names])

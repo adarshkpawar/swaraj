@@ -18,7 +18,7 @@ from swaraj.assistant import Assistant, fit_history
 from swaraj.cancel import CancelToken, Cancelled
 from swaraj.storage import History
 from swaraj.stt import SpeechToText
-from swaraj.textutil import SentenceChunker, ThinkFilter, clean_for_speech, detect_language, letter_errors, requested_language
+from swaraj.textutil import SentenceChunker, ThinkFilter, clean_for_speech, detect_language, is_stuck, letter_errors, requested_language
 
 
 class Text(unittest.TestCase):
@@ -45,6 +45,10 @@ class Text(unittest.TestCase):
     def test_first_words_do_not_wait_for_the_full_stop(self):
         chunker = SentenceChunker()
         self.assertEqual(chunker.feed("A good way to learn is practice, and rest, "), ["A good way to learn is practice,"])
+
+    def test_stuck_reply_is_noticed(self):
+        self.assertTrue(is_stuck("त्यासाठी आपल्याला " + "फक्त " * 7))
+        self.assertFalse(is_stuck("हो हो, हे फार फार चांगले आहे आणि सोपे आहे."))
 
     def test_letter_errors(self):
         self.assertEqual(letter_errors("Hello, World!", "hello world"), 0)
