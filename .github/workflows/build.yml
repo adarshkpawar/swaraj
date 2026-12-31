@@ -3,6 +3,7 @@ name: Build and test Windows app
 on:
   push:
     branches: [main]
+    paths-ignore: ["tools/speech_test.py", ".github/workflows/speech-test.yml"]
   workflow_dispatch:
 
 permissions:

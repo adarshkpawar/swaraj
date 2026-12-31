@@ -24,10 +24,10 @@ class WhisperSTT:
     def unload(self) -> None:
         self.server.stop()
 
-    def _infer(self, wav_bytes: bytes, language: str, cancel) -> dict:
+    def _infer(self, wav_bytes: bytes, language: str, cancel, **options) -> dict:
         boundary = uuid.uuid4().hex
         form = {"language": language, "response_format": "verbose_json", "temperature": "0.0",
-                "no_timestamps": "true"}
+                "no_timestamps": "true", **{k: str(v) for k, v in options.items()}}
         if language in _PROMPTS:
             form["prompt"] = _PROMPTS[language]
         body = b""

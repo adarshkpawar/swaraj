@@ -101,6 +101,62 @@
    ]
   },
   {
+   "id": "indic-mr",
+   "kind": "stt",
+   "language": "mr",
+   "name": "Marathi speech recognition (IndicConformer)",
+   "required": true,
+   "license": "MIT",
+   "files": [
+    {
+     "name": "stt/indic-mr/model.int8.onnx",
+     "url": "https://huggingface.co/OpenVoiceOS-Model-Exports/ai4bharat-indicconformer-mr-onnx/resolve/b738dbf822f12c57ae8d9ea46c9fa9a52f977060/model.int8.onnx",
+     "size": 137677313,
+     "sha256": "df2d4fb0af1a2b395e6f21f6536c5dfd6510e7db9b567b634f0bc0b412d34c93"
+    },
+    {
+     "name": "stt/indic-mr/vocab.txt",
+     "url": "https://huggingface.co/OpenVoiceOS-Model-Exports/ai4bharat-indicconformer-mr-onnx/resolve/b738dbf822f12c57ae8d9ea46c9fa9a52f977060/vocab.txt",
+     "size": 2721,
+     "sha256": "1fa2b1c57360011169a4c47d987b41662ab1187c11fcbfa2af2bd827560b2f65"
+    },
+    {
+     "name": "stt/indic-mr/config.json",
+     "url": "https://huggingface.co/OpenVoiceOS-Model-Exports/ai4bharat-indicconformer-mr-onnx/resolve/b738dbf822f12c57ae8d9ea46c9fa9a52f977060/config.json",
+     "size": 119,
+     "sha256": "4bfb1d53736f8b675b784d6ece61f5b8e7ae73ca2c0ed4c232e9135ac44ab909"
+    }
+   ]
+  },
+  {
+   "id": "indic-hi",
+   "kind": "stt",
+   "language": "hi",
+   "name": "Hindi speech recognition (IndicConformer)",
+   "required": true,
+   "license": "MIT",
+   "files": [
+    {
+     "name": "stt/indic-hi/model.int8.onnx",
+     "url": "https://huggingface.co/OpenVoiceOS-Model-Exports/ai4bharat-indicconformer-hi-onnx/resolve/8960b8611af5b8c375d442d52907360176410c8b/model.int8.onnx",
+     "size": 137677313,
+     "sha256": "c2044177b6d44494fe40be755466845a4c7bd1b5a5d1f6a15b33b2b4ba6011cd"
+    },
+    {
+     "name": "stt/indic-hi/vocab.txt",
+     "url": "https://huggingface.co/OpenVoiceOS-Model-Exports/ai4bharat-indicconformer-hi-onnx/resolve/8960b8611af5b8c375d442d52907360176410c8b/vocab.txt",
+     "size": 2700,
+     "sha256": "152e58dc9469feb8f74fb006245616ad7cd91b3f7a5ace72ec53f970db10c981"
+    },
+    {
+     "name": "stt/indic-hi/config.json",
+     "url": "https://huggingface.co/OpenVoiceOS-Model-Exports/ai4bharat-indicconformer-hi-onnx/resolve/8960b8611af5b8c375d442d52907360176410c8b/config.json",
+     "size": 119,
+     "sha256": "4bfb1d53736f8b675b784d6ece61f5b8e7ae73ca2c0ed4c232e9135ac44ab909"
+    }
+   ]
+  },
+  {
    "id": "mr-google",
    "kind": "tts",
    "language": "mr",

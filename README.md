@@ -4,6 +4,9 @@ Speak or type in Marathi, Hindi or English and hear the answer. Speech recogniti
 language model and the voice all run on your own Windows PC. After the one-time model
 download no internet connection is needed.
 
+> **Do not use the first 1.0.0 download (31 December 2026) for voice.** It does not recognise Marathi
+> or Hindi speech properly. A fix is in progress.
+
 ## Install
 
 **Installer:** run `Swaraj-1.0.0-Setup.exe`. No administrator rights are needed. It suggests

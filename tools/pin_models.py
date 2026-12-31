@@ -43,6 +43,13 @@ def voice(language, locale, name, title, licence, required=False, speakers=1):
             "files": hf_files(VOICES, f"{language}/{locale}/{name}/medium", [base, base + ".json"], "tts")}
 
 
+def indic(language, title):
+    repo = f"OpenVoiceOS-Model-Exports/ai4bharat-indicconformer-{language}-onnx"
+    return {"id": f"indic-{language}", "kind": "stt", "language": language, "name": title, "required": True,
+            "license": "MIT", "files": hf_files(repo, "", ["model.int8.onnx", "vocab.txt", "config.json"],
+                                                f"stt/indic-{language}")}
+
+
 def main():
     items = [
         {"id": "qwen3.5-2b", "kind": "llm", "name": "Qwen 3.5 2B Q4_K_M (language model)", "required": True,
@@ -60,6 +67,8 @@ def main():
          "files": hf_files("ggerganov/whisper.cpp", "", ["ggml-tiny-q5_1.bin"], "stt")},
         {"id": "whisper-small", "kind": "stt", "name": "Whisper Small (slower, more accurate)",
          "license": "MIT", "files": hf_files("ggerganov/whisper.cpp", "", ["ggml-small-q5_1.bin"], "stt")},
+        indic("mr", "Marathi speech recognition (IndicConformer)"),
+        indic("hi", "Hindi speech recognition (IndicConformer)"),
         voice("mr", "mr_IN", "google", "Marathi voices (9 speakers)", "CC BY-SA 4.0", True, 9),
         voice("hi", "hi_IN", "rasa_female", "Hindi voice, female", "CC BY 4.0", True),
         voice("hi", "hi_IN", "rasa_male", "Hindi voice, male", "CC BY 4.0"),

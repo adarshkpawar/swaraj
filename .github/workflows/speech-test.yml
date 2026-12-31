@@ -1,0 +1,33 @@
+name: Speech accuracy on human recordings
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/speech_test.py", ".github/workflows/speech-test.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  accuracy:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [mr, hi, en]
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/cache@v4
+        with:
+          path: engines
+          key: engines-${{ hashFiles('packaging/versions.json', 'packaging/engines.ps1') }}
+      - run: .\packaging\engines.ps1
+      - run: pip install --quiet -r requirements.txt
+      - run: python tools/speech_test.py ${{ matrix.language }}
