@@ -93,14 +93,16 @@ class SpeechToText:
             return self.whisper.transcribe(samples, "en", cancel)[0], "en"
         if language in ("mr", "hi"):
             return self.indic.transcribe(language, samples)[0], language
-        english, detected = self.whisper.transcribe(samples, "auto", cancel)
         marathi, sure_mr = self.indic.transcribe("mr", samples)
         if cancel is not None:
             cancel.check()
         hindi, sure_hi = self.indic.transcribe("hi", samples)
-        if detected == "en" and max(sure_mr, sure_hi) < self.SURE:
-            return english, "en"
-        if sure_mr > sure_hi + (self.HINT if detected == "hi" else 0):
+        lead, detected = sure_mr - sure_hi, ""
+        if max(sure_mr, sure_hi) < self.SURE or 0 < lead <= self.HINT:  # only now can Whisper change the answer
+            english, detected = self.whisper.transcribe(samples, "auto", cancel)
+            if detected == "en" and max(sure_mr, sure_hi) < self.SURE:
+                return english, "en"
+        if lead > (self.HINT if detected == "hi" else 0):
             return marathi, "mr"
         return hindi, "hi"
 
