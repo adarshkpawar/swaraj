@@ -107,97 +107,90 @@ def spoken():
         print("MEAN", key, f"{np.mean(values):.0%}")
 
 
-def robust(language, count=30):
-    """Why does IndicConformer go blank on short clips, and what cures it?
+def variants(language, kind, count=30):
+    """Short clips: how much silence to add, and which model precision, is best?
 
-    The expected text of a cut clip is what the model hears in that stretch of the full recording.
+    Every clip goes through both models, so language choice can be worked out from the output.
+    The expected text of a cut clip is what the shipped model hears there in the full recording.
     """
+    import os
     import onnx_asr
     import onnxruntime
-    from swaraj.audio import resample
+    import psutil
     from swaraj.textutil import letter_errors
-    from swaraj.tts import PiperTTS
-    downloader.download([catalog.get(n) for n in ("indic-mr", "indic-hi", "mr-google", "hi-rasa_female")])
-    models = {}
-    for code in ("mr", "hi"):
-        folder = catalog.main_file(catalog.get(f"indic-{code}")).parent
-        base = catalog.get(f"indic-{code}")["files"][0]["url"].rsplit("/", 1)[0]
-        for name in ("model.onnx", "model.onnx_data"):
-            if code == language and not (folder / name).exists():
-                urllib.request.urlretrieve(f"{base}/{name}", folder / name)
+
+    def load(code, precision):
+        item = catalog.get(f"indic-{code}")
+        folder = catalog.main_file(item).parent
+        base = item["files"][0]["url"].rsplit("/", 1)[0]
+        if precision != "int8":
+            for name in ("model.onnx", "model.onnx_data"):
+                if not (folder / name).exists():
+                    urllib.request.urlretrieve(f"{base}/{name}", folder / name)
+        if precision == "mixed" and not (folder / "model.mixed.onnx").exists():
+            from onnxruntime.quantization import QuantType, quantize_dynamic
+            # Unsigned weights: signed ones overflow on processors without VNNI, such as older i3s.
+            quantize_dynamic(folder / "model.onnx", folder / "model.mixed.onnx",
+                             op_types_to_quantize=["MatMul"], weight_type=QuantType.QUInt8)
+            print("SIZE", code, precision, (folder / "model.mixed.onnx").stat().st_size // 10**6, "MB")
         options = onnxruntime.SessionOptions()
-        options.intra_op_num_threads = 4
-        for kind in ("int8", None) if code == language else ("int8",):
-            models[code, kind or "fp32"] = onnx_asr.load_model(
-                "nemo-conformer-ctc", folder, quantization=kind, sess_options=options,
-                providers=["CPUExecutionProvider"]).with_timestamps()
+        options.intra_op_num_threads = THREADS
+        options.enable_cpu_mem_arena = False
+        before = psutil.Process(os.getpid()).memory_info().rss
+        model = onnx_asr.load_model("nemo-conformer-ctc", folder, sess_options=options,
+                                    quantization=None if precision == "fp32" else precision,
+                                    providers=["CPUExecutionProvider"]).with_timestamps()
+        model.recognize(np.zeros(16000 * 8, np.float32), sample_rate=16000)
+        print("RAM", code, precision, (psutil.Process(os.getpid()).memory_info().rss - before) // 10**6, "MB",
+              flush=True)
+        return model
 
-    def hear(clip, code=language, kind="int8"):
-        return models[code, kind].recognize(clip.astype(np.float32) / 32768, sample_rate=16000)
+    def hear(model, clip):
+        started = time.monotonic()
+        result = model.recognize(clip.astype(np.float32) / 32768, sample_rate=16000)
+        scores = result.logprobs or []
+        return (" ".join(result.text.split()), round(float(np.mean(scores)), 3) if scores else -99.0,
+                time.monotonic() - started)
 
-    def after(result, start):
-        keep = [i for i, t in enumerate(result.timestamps or []) if t >= start]
-        text = "".join(result.tokens[i] for i in keep).strip()
-        scores = [result.logprobs[i] for i in keep]
-        return text, float(np.mean(scores)) if scores else -99.0
+    def pad(clip, total, front=0.0):
+        head = np.zeros(int(front * 16000), np.int16)
+        return np.concatenate([head, clip, np.zeros(max(0, int(total * 16000) - len(clip) - len(head)), np.int16)])
 
-    def tiled(clip, minimum, code=language, kind="int8"):
-        gap = np.zeros(4800, np.int16)
-        copies = max(2, int(np.ceil(minimum * 16000 / (len(clip) + len(gap)))))
-        whole = np.concatenate([x for _ in range(copies - 1) for x in (clip, gap)] + [clip])
-        return after(hear(whole, code, kind), (copies - 1) * (len(clip) + len(gap)) / 16000 - 0.12)
-
-    def loud(clip):
-        return (clip * (16000 / max(1, np.abs(clip.astype(np.int32)).max()))).astype(np.int16)
-
-    def tail(clip, seconds):
-        return np.concatenate([clip, np.zeros(max(0, int(seconds * 16000) - len(clip)), np.int16)])
-
-    ways = {"as now": lambda c: after(hear(c), -1), "fp32": lambda c: after(hear(c, kind="fp32"), -1),
-            "louder": lambda c: after(hear(loud(c)), -1), "silence to 8 s": lambda c: after(hear(tail(c, 8)), -1),
-            "twice": lambda c: tiled(c, 0), "repeat to 8 s": lambda c: tiled(c, 8),
-            "twice fp32": lambda c: tiled(c, 0, kind="fp32"), "twice louder": lambda c: tiled(loud(c), 0)}
-    data = clips(language, count)
-    sets = {2.5: [], 4.0: [], "synthetic": []}
-    for _, samples in data:
-        full = hear(samples)
+    ways = {"end 8": lambda c: pad(c, 8), "end 6": lambda c: pad(c, 6), "end +2": lambda c: pad(c, len(c) / 16000 + 2),
+            "both 8": lambda c: pad(c, 8, 1.0), "none": lambda c: c}
+    if kind == "int8":
+        ways = {name: ways[name] for name in ("end 8", "both 8")}
+    downloader.download([catalog.get("indic-mr"), catalog.get("indic-hi")])
+    models = {code: load(code, kind) for code in ("mr", "hi")}
+    reference = None
+    if language != "en":
+        reference = models[language] if kind == "int8" else load(language, "int8")
+    totals = {}
+    for index, (_, samples) in enumerate(clips(language, count)):
         level = np.abs(samples.astype(np.int32))
         first = max(0, int(np.argmax(level > level.max() * 0.1)) - 1600)
+        full = reference.recognize(samples.astype(np.float32) / 32768, sample_rate=16000) if reference else None
         for length in (2.5, 4.0):
             end = first + int(length * 16000)
-            inside = [t for t, at in zip(full.tokens, full.timestamps) if first / 16000 <= at < end / 16000 - 0.1]
-            sets[length].append(("".join(inside).strip(), samples[first:end]))
-    voice = PiperTTS()
-    item = catalog.get("mr-google" if language == "mr" else "hi-rasa_female")
-    lines = (["कृत्रिम बुद्धिमत्ता म्हणजे काय? सोप्या भाषेत सांग.", "आज संध्याकाळी मी कोणती भाजी बनवू?",
-              "उद्या सकाळी मला लवकर उठव.", "माझ्या ऑफिस मीटिंगसाठी शॉर्ट अजेंडा तयार कर."] if language == "mr" else
-             ["मुझे एक छोटा ईमेल लिखकर बताओ।", "आज मौसम कैसा है?", "मेरे ऑफिस की मीटिंग के लिए एजेंडा बनाओ।"])
-    for speaker in range(3 if language == "mr" else 1):
-        for text in lines:
-            raw, rate = voice.synthesize(text, catalog.main_file(item), speaker=speaker)
-            sets["synthetic"].append((text, np.concatenate([np.zeros(4000, np.int16), resample(raw, rate)])))
-    for name, group in sets.items():
-        group = [(want, clip) for want, clip in group if len(want) > 5]
-        for way, run in ways.items():
-            errors, blank, spent = [], 0, time.monotonic()
-            for want, clip in group:
-                text, _ = run(clip)
-                errors.append(min(1.0, letter_errors(want, text)))
-                blank += len(text) < 0.3 * len(want)
-            spent = (time.monotonic() - spent) / len(group)
-            print(f"WAY {language} {name} | {way:15} | letters wrong {np.mean(errors):5.1%} | "
-                  f"blank {blank:2}/{len(group)} | {spent:.2f} s per clip", flush=True)
-        for way, run in (("as now", lambda c, code: after(hear(c, code), -1)),
-                         ("twice", lambda c, code: tiled(c, 0, code)), ("8 s", lambda c, code: tiled(c, 8, code))):
-            right = sum((run(c, "mr")[1] > run(c, "hi")[1]) == (language == "mr") for _, c in group)
-            print(f"LANG {language} {name} | {way} | right {right}/{len(group)}", flush=True)
-    for want, clip in sets["synthetic"][:4]:
-        print("EX", want, "|", ways["as now"](clip)[0], "|", ways["twice"](clip)[0], "|", ways["fp32"](clip)[0])
+            want = "".join(t for t, at in zip(full.tokens, full.timestamps)
+                           if first / 16000 <= at < end / 16000 - 0.1).strip() if full else ""
+            for way, change in ways.items():
+                clip = change(samples[first:end])
+                heard = {code: hear(models[code], clip) for code in ("mr", "hi")}
+                if full and len(want) > 5:
+                    text = heard[language][0]
+                    totals.setdefault((length, way), []).append(
+                        (min(1.0, letter_errors(want, text)), len(text) < 0.3 * len(want), heard[language][2]))
+                print("DATA", json.dumps({"want": language, "kind": kind, "seconds": length, "way": way, "clip": index,
+                                          "mr": heard["mr"][:2], "hi": heard["hi"][:2]}, ensure_ascii=False))
+    for (length, way), rows in totals.items():
+        print(f"WAY {language} {kind:5} {length} s | {way:6} | letters wrong {np.mean([r[0] for r in rows]):5.1%} | "
+              f"blank {sum(r[1] for r in rows)}/{len(rows)} | {np.mean([r[2] for r in rows]):.2f} s per clip", flush=True)
 
 
 def main():
-    if sys.argv[1].startswith("robust-"):
-        return robust(sys.argv[1][7:])
+    if "-" in sys.argv[1]:
+        return variants(*sys.argv[1].split("-"))
     if sys.argv[1] == "spoken":
         return spoken()
     language, count = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 12

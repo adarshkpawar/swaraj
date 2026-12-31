@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: [robust-mr, robust-hi]
+        language: [mr-int8, hi-int8, en-int8, mr-fp32, hi-fp32, en-fp32, mr-mixed, hi-mixed, en-mixed]
     env:
       PYTHONUTF8: "1"
     steps:
@@ -29,5 +29,5 @@ jobs:
           path: engines
           key: engines-${{ hashFiles('packaging/versions.json', 'packaging/engines.ps1') }}
       - run: .\packaging\engines.ps1
-      - run: pip install --quiet -r requirements.txt
+      - run: pip install --quiet -r requirements.txt onnx
       - run: python tools/speech_test.py ${{ matrix.language }} 30
